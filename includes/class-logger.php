@@ -19,6 +19,7 @@ class WP_Media_Organiser_Logger
         'ERROR' => 3,
     );
     private $settings_table;
+    private $enabled_levels = null;
 
     private function __construct()
     {
@@ -59,14 +60,18 @@ class WP_Media_Organiser_Logger
     {
         $type = strtoupper($type);
 
-        // Get enabled log levels from settings
-        global $wpdb;
-        $query = $wpdb->prepare(
-            "SELECT setting_value FROM {$this->settings_table} WHERE setting_name = %s",
-            'log_levels'
-        );
-        $enabled_levels = $wpdb->get_var($query);
-        $enabled_levels = $enabled_levels ? explode(',', $enabled_levels) : array('ERROR', 'WARNING');
+        // Get enabled log levels from settings, once per page load (it was one database query per log line, and
+        // about 200 places log, several on every page).
+        if (null === $this->enabled_levels) {
+            global $wpdb;
+            $query = $wpdb->prepare(
+                "SELECT setting_value FROM {$this->settings_table} WHERE setting_name = %s",
+                'log_levels'
+            );
+            $levels = $wpdb->get_var($query);
+            $this->enabled_levels = $levels ? explode(',', $levels) : array('ERROR', 'WARNING');
+        }
+        $enabled_levels = $this->enabled_levels;
 
         // Check if this log level is enabled
         if (!in_array($type, $enabled_levels)) {
